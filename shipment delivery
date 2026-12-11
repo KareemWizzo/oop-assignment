@@ -9,16 +9,20 @@ class DeliveryAddress:
 class Shipment:
   def __init__(self, trackingCode, description, weight, deliveryFee, destination):
     self.__trackingCode = trackingCode
-    self.__description = description
-    self.__weight = weight
-    self.__deliveryFee = deliveryFee
-    self.destination = destination
+    self.__description = "No description"
+    self.__weight = 1
+    self.__deliveryFee = 1
+    self.destination = None
+    self.set_description(description)
+    self.set_weight(weight)
+    self.__set_delivery_fee(deliveryFee)
+    self.set_destination(destination)
   def get_tracking_code(self):
     return self.__trackingCode
   def get_description(self):
     return self.__description
   def set_description(self, description):
-    if len(description) > 0:
+    if description is not None and len(description.strip()) > 0:
       self.__description = description
     else:
       print("Invalid description")
@@ -32,12 +36,19 @@ class Shipment:
   def get_delivery_fee(self):
     return self.__deliveryFee
   def __set_delivery_fee(self, fee):
-    self.__deliveryFee = fee
+    if fee > 0:
+      self.__deliveryFee = fee
+    else:
+      print("Invalid delivery fee")
+  def set_destination(self, destination):
+    if isinstance(destination, DeliveryAddress) and destination.city.strip() and destination.street.strip():
+      self.destination = destination
+    else:
+      print("Invalid destination")
   def get_estimated_cost(self):
     return self.__deliveryFee + self.__weight * 5
   def UpdateDeliveryFee(self, newFee):
-    if newFee > 0:
-      self.__set_delivery_fee(newFee)
+    self.__set_delivery_fee(newFee)
   def PrintShipment(self):
     print(f"Tracking Code: {self.__trackingCode}")
     print(f"Description: {self.__description}")
@@ -93,7 +104,11 @@ class StandardShipment(Shipment):
 class ExpressShipment(Shipment):
   def __init__(self, code, desc, weight, fee, destination, extraFee):
     super().__init__(code, desc, weight, fee, destination)
-    self.__extraFee = extraFee if extraFee >= 0 else 0
+    self.__extraFee = 0
+    if extraFee >= 0:
+      self.__extraFee = extraFee
+    else:
+      print("Invalid extra fee")
   def get_estimated_cost(self):
     return super().get_estimated_cost() + self.__extraFee
   def PrintShipment(self):
@@ -102,35 +117,52 @@ class ExpressShipment(Shipment):
 class InternationalShipment(Shipment):
   def __init__(self, code, desc, weight, fee, destination, country, customsFee):
     super().__init__(code, desc, weight, fee, destination)
-    self.__country = country if country and country.strip() else "Unknown"
-    self.__customsFee = customsFee if customsFee >= 0 else 0
+    self.__country = "Unknown"
+    self.__customsFee = 0
+    if country is not None and len(country.strip()) > 0:
+      self.__country = country
+    else:
+      print("Invalid destination country")
+    if customsFee >= 0:
+      self.__customsFee = customsFee
+    else:
+      print("Invalid customs fee")
   def get_estimated_cost(self):
     return super().get_estimated_cost() + self.__customsFee
   def PrintShipment(self):
     extras = [("Destination Country", self.__country), ("Customs Fee", f"{self.__customsFee} EGP")]
     show(self, "International Shipment", extras, 20)
 
-def inputInt(message):
+def inputInt(message, minimum=0):
   data = input(message)
-  while not data.isdigit():
-    data = input("Please enter a number. " + message)
+  while not data.isdigit() or int(data) < minimum:
+    data = input(f"Please enter a number (at least {minimum}). " + message)
   return int(data)
+
+def inputText(message):
+  data = input(message)
+  while len(data.strip()) == 0:
+    data = input("This cannot be empty. " + message)
+  return data
 
 def readShipment(title):
   print(f"\nEnter {title} Data")
-  return [input("Tracking Code: "), input("Description: "), inputInt("Weight: "), inputInt("Delivery Fee: "),
-          DeliveryAddress(input("City: "), input("Street: "), inputInt("Building Number: "))]
+  return [inputText("Tracking Code: "), inputText("Description: "),
+          inputInt("Weight: ", 1), inputInt("Delivery Fee: ", 1),
+          DeliveryAddress(inputText("City: "), inputText("Street: "), inputInt("Building Number: "))]
 
 def main():
-  center = DeliveryCenter(input("Enter Delivery Center Name:\n"))
+  center = DeliveryCenter(inputText("Enter Delivery Center Name:\n"))
   standard = StandardShipment(*readShipment("Standard Shipment"))
   express = ExpressShipment(*readShipment("Express Shipment"), inputInt("Extra Fee: "))
   data = readShipment("International Shipment")
-  international = InternationalShipment(*data, input("Destination Country: "), inputInt("Customs Fee: "))
+  international = InternationalShipment(*data, inputText("Destination Country: "), inputInt("Customs Fee: "))
   print()
   for s in [standard, express, international]:
     if center.AddShipment(s):
       print("Shipment Added Successfully.")
+    else:
+      print("Delivery center is full.")
   print()
   center.PrintAllShipments()
   code = input("\nEnter a tracking code to search: ")
